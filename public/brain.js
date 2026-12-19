@@ -75,7 +75,8 @@ export function createBrain({ api, speak, getRest, onReply }) {
   }
 
   function resultText(g, r) {
-    if (g.input === 'grid' || g.input === 'lights') return r.correct === r.total ? fmtSec(r.ms) : 'ギブアップ';
+    // 時間を競うパズルは、最後までできたら正解数が1以上（ミスがあっても）、ギブアップは0
+    if (g.input === 'grid' || g.input === 'lights') return r.correct > 0 ? fmtSec(r.ms) : 'ギブアップ';
     return `${r.correct}/${r.total}`;
   }
 
@@ -154,7 +155,7 @@ export function createBrain({ api, speak, getRest, onReply }) {
       const hints = el('ul', 'bq-hints');
       for (const h of q.hints) hints.append(el('li', '', h));
       parts.push(hints, el('div', 'bq-prompt bq-question', q.text));
-      speak(q.text);
+      speak(q.say || q.text); // 画面を見なくても解けるよう、ヒントごと読み上げる
     }
     const choices = el('div', 'bq-choices');
     for (const c of q.choices) {
@@ -188,7 +189,8 @@ export function createBrain({ api, speak, getRest, onReply }) {
         run.next += q.descending ? -1 : 1;
         const left = q.descending ? run.next : q.cells.length - run.next + 1;
         status.textContent = left ? `次は ${run.next}（ミス ${run.misses}）` : '';
-        if (!left) finish(Math.max(0, q.cells.length - run.misses), q.cells.length);
+        // ミスが多くても最後まで押せたらクリア（0はギブアップの印なので1は残す）
+        if (!left) finish(Math.max(1, q.cells.length - run.misses), q.cells.length);
       };
       grid.append(b);
     }
@@ -247,7 +249,7 @@ export function createBrain({ api, speak, getRest, onReply }) {
   }
 
   async function finish(correct, total) {
-    const { g, level, startedAt } = run;
+    const { g, level, startedAt, misses = 0 } = run;
     clearTimeout(run.timer);
     const ms = Date.now() - startedAt;
     const result = { game: g.id, level, correct, total, ms };
@@ -264,7 +266,7 @@ export function createBrain({ api, speak, getRest, onReply }) {
       ? (correct ? `クリア ${fmtSec(ms)}` : 'ギブアップ')
       : `${correct} / ${total} 正解`;
     const sub = [
-      timed ? (g.input === 'grid' ? `ミス ${total - correct}` : null) : `${fmtSec(ms)}`,
+      timed ? (g.input === 'grid' ? `ミス ${misses}` : null) : `${fmtSec(ms)}`,
       next > level ? `次は Lv${next} に上がります` : next < level ? `次は Lv${next} で練習` : `次も Lv${next}`,
     ].filter(Boolean).join(' ・ ');
     const best = stats?.games?.[g.id]?.best;

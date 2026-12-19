@@ -7,7 +7,9 @@ const localDate = (d) => new Date(d).toLocaleDateString('sv'); // YYYY-MM-DD（M
 export function recordBrain(db, { game, level, correct, total, ms }, now = new Date()) {
   const g = GAMES.find((x) => x.id === game);
   const nums = [level, correct, total, ms].map(Number);
-  if (!g || nums.some((n) => !Number.isFinite(n) || n < 0) || nums[1] > nums[2] || nums[0] < 1 || nums[0] > g.maxLevel) {
+  const [level_, correct_, total_] = nums;
+  if (!g || nums.some((n) => !Number.isFinite(n) || n < 0) || ![level_, correct_, total_].every(Number.isInteger)
+    || total_ < 1 || total_ > 100 || correct_ > total_ || level_ < 1 || level_ > g.maxLevel) {
     throw Object.assign(new Error('結果の形が正しくありません'), { status: 400 });
   }
   const [lv, c, t, m] = nums.map(Math.round);

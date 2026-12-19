@@ -4,6 +4,14 @@ const $ = (id) => document.getElementById(id);
 const WEEK = '日月火水木金土';
 let day = null;
 let viewDate = localDate(new Date());
+let viewingToday = true; // 今日を見ているあいだは、日付が変わったら翌日に移る
+
+// 画面を開いたまま日付をまたいだら、今日の画面に切り替える
+function followToday() {
+  const today = localDate(new Date());
+  if (viewingToday && viewDate !== today) { viewDate = today; return true; }
+  return false;
+}
 let freshIds = new Set();
 
 function localDate(d) {
@@ -23,6 +31,7 @@ async function api(path, opts = {}) {
 }
 
 async function load() {
+  followToday();
   setDay(await api(`/api/meals?date=${viewDate}`));
 }
 
@@ -142,6 +151,7 @@ function showReply(text, warn) {
 
 // ---------- 記録 ----------
 async function sendText(text) {
+  if (followToday()) await load();
   showHeard(text, false);
   showReply('…');
   try {
@@ -169,6 +179,7 @@ $('photoInput').onchange = async () => {
   const file = $('photoInput').files[0];
   $('photoInput').value = '';
   if (!file) return;
+  if (followToday()) await load();
   showHeard('写真', false);
   showReply('写真から見積もっています…');
   try {
@@ -205,6 +216,7 @@ $('manualBtn').onclick = openManual;
 $('manualClose').onclick = () => $('manualDialog').close();
 $('manualForm').onsubmit = async (e) => {
   e.preventDefault();
+  if (followToday()) await load();
   const f = $('manualForm').elements;
   const body = {
     date: viewDate, meal: f.meal.value, name: f.name.value, amount: f.amount.value,
@@ -262,6 +274,7 @@ function shiftDay(n) {
   const next = localDate(d);
   if (next > localDate(new Date())) return;
   viewDate = next;
+  viewingToday = next === localDate(new Date());
   showReply('');
   load();
 }

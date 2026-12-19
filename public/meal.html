@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0d0f10">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/meal.css">
+  <title>食事AI</title>
+</head>
+<body>
+  <header class="bar">
+    <div class="brand">食事AI
+      <span class="day-nav">
+        <button id="prevDay" class="navbtn" aria-label="前の日">‹</button>
+        <span id="date" class="muted"></span>
+        <button id="nextDay" class="navbtn" aria-label="次の日">›</button>
+      </span>
+    </div>
+    <div class="bar-right">
+      <span id="aiBadge" class="badge" hidden>AI補助</span>
+      <button id="settingsBtn" class="chip">設定</button>
+      <a href="/" class="chip">筋トレ</a>
+    </div>
+  </header>
+
+  <main class="mlayout">
+    <section class="card summary">
+      <div class="kcal-row">
+        <div>
+          <div class="label">摂取カロリー</div>
+          <div class="kcal"><span id="kcal">0</span><small id="kcalTarget"></small></div>
+        </div>
+        <div class="weight">
+          <div class="label">体重</div>
+          <div id="weight" class="weight-num">—</div>
+          <div id="weightDiff" class="muted small"></div>
+        </div>
+      </div>
+      <div class="bar-track big"><div id="kcalBar" class="bar-fill"></div></div>
+      <div id="pfc" class="pfc"></div>
+      <div class="advice"><div class="label">アドバイス</div><p id="advice"></p></div>
+      <p id="goalLine" class="muted small"></p>
+    </section>
+
+    <section class="card meals-card">
+      <h2>食べたもの</h2>
+      <div id="meals"></div>
+    </section>
+  </main>
+
+  <footer class="voice">
+    <button id="micBtn" class="mic" aria-pressed="false">
+      <span class="dot"></span><span id="micLabel">話して記録</span>
+    </button>
+    <div class="heard">
+      <div id="heard" class="heard-text muted">例：「朝ごはん 納豆ご飯と味噌汁」「鶏むね肉200グラム」「体重72.5キロ」</div>
+      <div id="reply" class="reply"></div>
+    </div>
+    <div class="actions">
+      <form id="textForm" class="text-form">
+        <input id="textInput" type="text" placeholder="文字で入力（例：ゆで卵2個）" autocomplete="off">
+        <button class="chip">送信</button>
+      </form>
+      <label id="photoBtn" class="chip" hidden>写真<input id="photoInput" type="file" accept="image/*" capture="environment" hidden></label>
+      <button id="manualBtn" class="chip">手で入力</button>
+    </div>
+  </footer>
+
+  <dialog id="manualDialog" class="history">
+    <form id="manualForm" method="dialog">
+      <div class="card-head"><h2>手で入力</h2><button type="button" id="manualClose" class="chip">閉じる</button></div>
+      <div class="form-grid">
+        <label class="wide">名前<input name="name" required placeholder="麻婆豆腐"></label>
+        <label>量<input name="amount" placeholder="1皿"></label>
+        <label>食事<select name="meal"></select></label>
+        <label>カロリー kcal<input name="kcal" type="number" inputmode="decimal" step="any" min="0" required></label>
+        <label>タンパク質 g<input name="protein" type="number" inputmode="decimal" step="any" min="0" value="0"></label>
+        <label>脂質 g<input name="fat" type="number" inputmode="decimal" step="any" min="0" value="0"></label>
+        <label>炭水化物 g<input name="carbs" type="number" inputmode="decimal" step="any" min="0" value="0"></label>
+        <label class="wide check"><input name="save" type="checkbox" checked> 食品として登録する（次から話すだけで記録できる）</label>
+      </div>
+      <button class="mic submit">記録する</button>
+    </form>
+  </dialog>
+
+  <dialog id="settingsDialog" class="history">
+    <div class="card-head"><h2>設定</h2><button id="settingsClose" class="chip">閉じる</button></div>
+    <div class="label">目標</div>
+    <div id="goals" class="parts goals" role="group" aria-label="目標"></div>
+    <p class="muted small">目標カロリー＝体重×33kcal（減量は−15%、増量は+10%、筋トレした日は+150kcal）。タンパク質は体重1kgあたり 減量2.0g・維持1.6g・増量1.8g。</p>
+    <div class="label" style="margin-top:18px">登録した食品</div>
+    <ul id="foods" class="foods"></ul>
+  </dialog>
+
+  <script type="module" src="/meal.js"></script>
+</body>
+</html>

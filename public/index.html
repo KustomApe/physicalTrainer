@@ -18,7 +18,10 @@
     <div class="bar-right">
       <span id="aiBadge" class="badge" hidden>AI補助</span>
       <button id="ttsBtn" class="chip" aria-pressed="true" title="読み上げ">読み上げ オン</button>
+      <button id="crosswordBtn" class="chip">クロスワード <span id="crosswordMark" class="cw-mark"></span></button>
+      <button id="brainBtn" class="chip">脳トレ</button>
       <button id="historyBtn" class="chip">履歴</button>
+      <a href="/meal.html" class="chip" style="text-decoration:none;color:inherit">食事</a>
     </div>
   </header>
 
@@ -81,6 +84,52 @@
     <div id="historyList"></div>
   </dialog>
 
+  <dialog id="crosswordDialog" class="crossword">
+    <div class="card-head">
+      <h2>今日のクロスワード <span id="cwStatus" class="muted"></span></h2>
+      <button id="cwClose" class="chip">閉じる</button>
+    </div>
+    <div class="cw-body">
+      <div class="cw-board">
+        <div id="cwGrid" class="cw-grid"></div>
+        <form id="cwForm" class="cw-form">
+          <div id="cwClue" class="cw-clue">マスをタップしてカギを選んでください</div>
+          <div class="cw-input-row">
+            <input id="cwInput" type="text" lang="ja" placeholder="答えをひらがな・カタカナで" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <button class="chip">入れる</button>
+            <button id="cwErase" type="button" class="chip">消す</button>
+          </div>
+        </form>
+        <div class="cw-actions">
+          <button id="cwCheck" class="chip small">答え合わせ</button>
+          <button id="cwReveal" class="chip small">答えを見る</button>
+          <span id="cwMessage" class="cw-message"></span>
+        </div>
+      </div>
+      <div class="cw-clues">
+        <h3>ヨコのカギ</h3>
+        <ol id="cwAcross" class="cw-list"></ol>
+        <h3>タテのカギ</h3>
+        <ol id="cwDown" class="cw-list"></ol>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="brainDialog" class="brain">
+    <div class="brain-head">
+      <h2 id="brainTitle">脳トレ</h2>
+      <span id="brainInfo" class="muted"></span>
+      <span class="brain-rest muted">休憩 <b id="brainRest">—</b></span>
+      <button id="brainClose" class="chip">閉じる</button>
+    </div>
+    <div id="brainBody" class="brain-body"></div>
+    <div class="brain-foot">
+      <div id="brainHeard" class="heard-text muted"></div>
+      <div id="brainReply" class="reply"></div>
+    </div>
+  </dialog>
+
   <script type="module" src="/app.js"></script>
+  <script type="module" src="/crossword.js"></script>
 </body>
 </html>

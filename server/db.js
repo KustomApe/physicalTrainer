@@ -51,6 +51,24 @@ export function openDb(file) {
       source TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS brain_results (
+      id INTEGER PRIMARY KEY,
+      game TEXT NOT NULL,
+      level INTEGER NOT NULL,
+      correct INTEGER NOT NULL,
+      total INTEGER NOT NULL,
+      ms INTEGER NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS brain_game ON brain_results(game, id);
+    CREATE TABLE IF NOT EXISTS crosswords (
+      date TEXT PRIMARY KEY,
+      json TEXT NOT NULL,
+      filled TEXT NOT NULL,
+      solved_at TEXT,
+      revealed INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
   `);
   return db;
 }

@@ -1,0 +1,10 @@
+{
+  "name": "筋トレAI",
+  "short_name": "筋トレAI",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d0f10",
+  "theme_color": "#0d0f10",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

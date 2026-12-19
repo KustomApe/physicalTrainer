@@ -1,0 +1,19 @@
+{
+  "name": "physical-trainer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "音声で筋トレを記録する自分専用の筋トレAI",
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "zod": "^4.6.7"
+  }
+}

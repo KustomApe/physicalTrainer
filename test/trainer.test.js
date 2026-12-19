@@ -1,0 +1,120 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseUtterance } from '../server/parser.js';
+import { openDb } from '../server/db.js';
+import { Trainer } from '../server/trainer.js';
+import { getMenu, ruleMenu, trainingSummary } from '../server/menu.js';
+
+const p = (t) => parseUtterance(t)[0];
+
+test('動画で話している言い方をルールで読める', () => {
+  assert.deepEqual(p('今から筋トレ開始しまーす'), { type: 'start' });
+  assert.deepEqual(p('今から懸垂しまーす'), { type: 'begin', exercise: '懸垂', weight: undefined, perHand: undefined, setNo: undefined });
+  assert.equal(p('懸垂1セット目12回').reps, 12);
+  assert.equal(p('懸垂1セット目12回').setNo, 1);
+  const row = p('ダンベルベントオーバーロー1セット目、片手26キロ、10回');
+  assert.equal(row.exercise, 'ダンベルベントオーバーロー');
+  assert.equal(row.weight, 26);
+  assert.equal(row.perHand, true);
+  const side = p('サイドレイズ2セット目8kgから13回');
+  assert.deepEqual([side.exercise, side.setNo, side.weight, side.reps], ['サイドレイズ', 2, 8, 13]);
+  assert.equal(p('終わりました').type, 'end');
+});
+
+test('言い方のゆれ（ひらがな・漢数字・小数・秒）', () => {
+  assert.equal(p('けんすい10回').exercise, '懸垂');
+  assert.equal(p('懸垂 十二回').reps, 12);
+  assert.equal(p('12点5キロで8回').weight, 12.5);
+  assert.equal(p('プランク60秒').seconds, 60);
+  assert.equal(p('さっきの取り消し').type, 'undo');
+  assert.equal(p('1セット目終わり').type, 'unknown'); // トレーニング全体を終わらせない
+  assert.equal(p('サイドレイズ終わり').type, 'finish_exercise');
+  assert.deepEqual(p('さっきの12回じゃなくて11回'), { type: 'edit_last', reps: 11, weight: undefined, perHand: undefined, seconds: undefined });
+  assert.deepEqual(p('今からバーピーします'), { type: 'begin', exercise: 'バーピー', custom: true });
+});
+
+function setup() {
+  let t = new Date('2026-12-20T07:00:00+09:00');
+  const db = openDb(':memory:');
+  const trainer = new Trainer(db, { now: () => t });
+  return { db, trainer, advance: (min) => { t = new Date(t.getTime() + min * 60000); }, now: () => t };
+}
+
+test('重量は予告→前のセットの順で引き継ぎ、セット番号は自動で進む', async () => {
+  const { trainer } = setup();
+  await trainer.handleUtterance('筋トレ開始');
+  await trainer.handleUtterance('ダンベルベントオーバーロー、片手26kg');
+  await trainer.handleUtterance('10回');
+  await trainer.handleUtterance('9回');
+  const sets = trainer.state().sets;
+  assert.deepEqual(sets.map((s) => [s.setNo, s.weight, s.perHand, s.reps]), [[1, 26, true, 10], [2, 26, true, 9]]);
+});
+
+test('種目を言わずに回数だけ言うと、種目を聞き返す', async () => {
+  const { trainer } = setup();
+  const out = await trainer.handleUtterance('12回');
+  assert.match(out.reply, /種目がわかりません/);
+  assert.equal(trainer.state().sets.length, 0);
+});
+
+test('終了すると時間とセット数を返し、取り消しは直前の1件だけ消す', async () => {
+  const { trainer, advance } = setup();
+  await trainer.handleUtterance('筋トレ開始');
+  await trainer.handleUtterance('懸垂12回');
+  await trainer.handleUtterance('懸垂11回');
+  await trainer.handleUtterance('取り消し');
+  advance(29);
+  const out = await trainer.handleUtterance('筋トレ終了');
+  assert.equal(out.reply, 'お疲れ様でした。29分、1セットでした');
+  assert.ok(out.state.session.endedAt);
+});
+
+test('ルールで読めないときだけAIに回す', async () => {
+  const db = openDb(':memory:');
+  let calls = 0;
+  const llm = {
+    enabled: true,
+    async parseUtterance() {
+      calls++;
+      return { actions: [{ type: 'edit_last', reps: 11 }], reply: '' };
+    },
+  };
+  const trainer = new Trainer(db, { llm });
+  await trainer.handleUtterance('懸垂12回');
+  assert.equal(calls, 0);
+  const out = await trainer.handleUtterance('さっきのセット、左右で重さ違った');
+  assert.equal(calls, 1);
+  assert.equal(out.source, 'ai');
+  assert.equal(trainer.state().sets[0].reps, 11);
+});
+
+test('メニューは日が空いた部位を選び、前回が全セット12回以上なら重量を上げる', async () => {
+  const { db, trainer, advance, now } = setup();
+  await trainer.handleUtterance('筋トレ開始');
+  await trainer.handleUtterance('ダンベルプレス 片手20kg 12回');
+  await trainer.handleUtterance('13回');
+  await trainer.handleUtterance('懸垂 10回');
+  await trainer.handleUtterance('筋トレ終了');
+  advance(24 * 60);
+  const menu = ruleMenu(trainingSummary(db, now()), '2026-12-21');
+  assert.ok(!menu.parts.includes('胸') && !menu.parts.includes('背中'));
+  assert.deepEqual(menu.parts, ['肩', '脚', '腕']);
+
+  // 次の日は肩・脚・腕をやったので、3日後は胸と背中の番になる
+  await trainer.handleUtterance('筋トレ開始');
+  await trainer.handleUtterance('サイドレイズ 8kg 12回');
+  await trainer.handleUtterance('スクワット 60kg 10回');
+  await trainer.handleUtterance('ダンベルカール 10kg 10回');
+  await trainer.handleUtterance('筋トレ終了');
+  advance(3 * 24 * 60);
+  const later = ruleMenu(trainingSummary(db, now()), '2026-12-24');
+  const press = later.items.find((i) => i.exercise === 'ダンベルプレス');
+  assert.ok(later.parts.includes('胸') && later.parts.includes('背中'));
+  assert.equal(press?.weight, 21);
+  assert.match(press.note, /重量を上げ/);
+
+  // 1日1回作って保存する
+  const a = await getMenu(db, { now: now() });
+  const b = await getMenu(db, { now: now() });
+  assert.deepEqual(a, b);
+});

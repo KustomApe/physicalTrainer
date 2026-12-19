@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0d0f10">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <title>筋トレAI</title>
+</head>
+<body>
+  <header class="bar">
+    <div class="brand">筋トレAI <span id="date" class="muted"></span></div>
+    <div class="bar-right">
+      <span id="aiBadge" class="badge" hidden>AI補助</span>
+      <button id="ttsBtn" class="chip" aria-pressed="true" title="読み上げ">読み上げ オン</button>
+      <button id="historyBtn" class="chip">履歴</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="card menu">
+      <div class="card-head">
+        <h2>今日のメニュー</h2>
+        <button id="menuRefresh" class="chip small">作り直す</button>
+      </div>
+      <div id="menuParts" class="parts"></div>
+      <p id="menuComment" class="muted comment"></p>
+      <ol id="menuItems" class="menu-items"></ol>
+    </aside>
+
+    <section class="live">
+      <div class="card timer-card">
+        <div>
+          <div id="statusLabel" class="label">開始前</div>
+          <div id="elapsed" class="elapsed">0:00</div>
+        </div>
+        <div class="rest">
+          <div class="label">休憩</div>
+          <div id="rest" class="rest-time">—</div>
+        </div>
+      </div>
+
+      <div class="card now-card">
+        <div class="label">実施中</div>
+        <div id="nowExercise" class="now-ex">—</div>
+        <div id="nowDetail" class="now-detail muted">「今から筋トレ開始します」と話しかけてください</div>
+      </div>
+
+      <div class="card log-card">
+        <h2>記録</h2>
+        <ul id="log" class="log"></ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="voice">
+    <button id="micBtn" class="mic" aria-pressed="false">
+      <span class="dot"></span><span id="micLabel">聞き取りを開始</span>
+    </button>
+    <div class="heard">
+      <div id="heard" class="heard-text muted">マイクを入れると、話した内容がここに出ます</div>
+      <div id="reply" class="reply"></div>
+    </div>
+    <form id="textForm" class="text-form">
+      <input id="textInput" type="text" placeholder="文字で入力（例：懸垂 12回）" autocomplete="off">
+      <button class="chip">送信</button>
+    </form>
+  </footer>
+
+  <dialog id="historyDialog" class="history">
+    <div class="card-head">
+      <h2>履歴</h2>
+      <button id="historyClose" class="chip">閉じる</button>
+    </div>
+    <div id="historyList"></div>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

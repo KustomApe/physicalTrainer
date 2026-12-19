@@ -50,9 +50,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .parts { display: flex; gap: 6px; flex-wrap: wrap; }
 .part {
   background: transparent; color: var(--muted); border: 1px solid var(--line);
-  font-weight: 700; padding: 6px 0; border-radius: 99px; font-size: 16px; flex: 1 0 44px;
+  font-weight: 700; padding: 6px 0; border-radius: 99px; font-size: 15px; flex: 1 0 38px;
 }
 .part[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.part.full { flex-basis: 52px; border-style: dashed; }
+.part.full[aria-pressed="true"] { border-style: solid; }
 .parts.busy { opacity: .5; pointer-events: none; }
 .parts-hint { display: flex; gap: 10px; align-items: center; font-size: 13px; margin-top: 8px; }
 .link { background: none; border: 0; padding: 0; color: var(--accent); font-size: 13px; text-decoration: underline; }

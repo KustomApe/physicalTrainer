@@ -9,7 +9,7 @@ import { CATALOG, PARTS } from './exercises.js';
 const MODEL = 'claude-haiku-5-5';
 
 const ActionSchema = z.object({
-  type: z.enum(['start', 'end', 'begin', 'finish_exercise', 'log', 'undo', 'edit_last', 'set_parts', 'none']),
+  type: z.enum(['start', 'end', 'begin', 'finish_exercise', 'log', 'undo', 'edit_last', 'set_parts', 'set_full_body', 'none']),
   exercise: z.string().nullable(),
   reps: z.number().int().nullable(),
   weight: z.number().nullable(),
@@ -45,6 +45,7 @@ const PARSE_SYSTEM = `あなたは筋トレ記録アプリの音声コマンド�
 - undo: 直前の記録を取り消す
 - edit_last: 直前の記録を直す（直す項目だけ埋める）
 - set_parts: 今日のメニューで鍛える部位を決める（partsに部位。おまかせに戻すならnull）
+- set_full_body: 今日のメニューを全身をバランスよく鍛えるモードにする
 - none: トレーニングに関係ない発話
 種目名は次の一覧の表記にそろえてください（一覧にない種目はそのまま）: ${EXERCISE_LIST}
 weightはkg。「片手」ならperHand=true。replyは画面に出す短い日本語（20字以内）。`;
@@ -86,7 +87,9 @@ export function createLlm({ enabled = process.env.TRAINER_USE_AI === '1' } = {})
     },
     async suggestMenu(summary, date, requestedParts = null) {
       const user = `今日: ${date}
-${requestedParts ? `ユーザーが鍛えたい部位（必ずこの部位だけで組む）: ${requestedParts.join('、')}` : '部位はおまかせ'}
+${requestedParts === 'full'
+    ? `全身モード: ${PARTS.join('、')}のすべての部位から1種目ずつ（計6種目、各3セット）。大きい筋肉の種目から並べ、普段やっている種目を交互に使って偏らないようにする`
+    : requestedParts ? `ユーザーが鍛えたい部位（必ずこの部位だけで組む）: ${requestedParts.join('、')}` : '部位はおまかせ'}
 部位ごとの前回からの日数（nullは記録なし）: ${JSON.stringify(summary.daysSince)}
 種目ごとの記録（直近60日、lastSetsは前回のセット）: ${JSON.stringify(summary.exercises.map(({ exercise, part, count, lastDate, lastSets }) => ({ exercise, part, count, lastDate, lastSets })))}`;
       const out = await parse(MENU_SYSTEM, user, MenuSchema);

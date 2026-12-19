@@ -152,3 +152,45 @@ test('指定した部位だけでメニューを組み、作り直しても指�
   const one = await getMenu(db, { now: now(), parts: ['脚'] });
   assert.equal(one.items.length, 4); // 1部位なら4種目まで
 });
+
+test('全身モード：全部位から1種目ずつ、作り直しても全身のまま、種目は交互に変わる', async () => {
+  assert.deepEqual(p('今日は全身'), { type: 'set_full_body' });
+  assert.deepEqual(p('全身モード'), { type: 'set_full_body' });
+  assert.deepEqual(p('ぜんしんをバランスよく'), { type: 'set_full_body' });
+  assert.deepEqual(p('メニューは前進で'), { type: 'set_full_body' });
+  assert.deepEqual(p('今日は胸と背中'), { type: 'set_parts', parts: ['胸', '背中'] });
+
+  const { db, now } = setup();
+  const t2 = new Trainer(db, { now, setMenuParts: (parts) => getMenu(db, { now: now(), parts }) });
+  const out = await t2.handleUtterance('今日は全身');
+  assert.match(out.reply, /^今日のメニューを全身にしました。/);
+
+  const menu = await getMenu(db, { now: now() });
+  assert.equal(menu.mode, 'full');
+  assert.equal(menu.requestedParts, null);
+  assert.deepEqual(menu.items.map((i) => i.part), ['脚', '背中', '胸', '肩', '腕', '腹']);
+  assert.ok(menu.items.every((i) => i.sets === 3));
+
+  const again = await getMenu(db, { now: now(), force: true });
+  assert.equal(again.mode, 'full');
+
+  // 部位を押すと全身モードは外れる
+  const legs = await getMenu(db, { now: now(), parts: ['脚'] });
+  assert.equal(legs.mode, 'parts');
+  const auto = await getMenu(db, { now: now(), parts: null });
+  assert.equal(auto.mode, 'auto');
+});
+
+test('全身モードは同じ部位の種目を前回やっていない方から選ぶ', async () => {
+  const db = openDb(':memory:');
+  let clock = new Date('2026-12-01T19:00:00+09:00');
+  const t = new Trainer(db, { now: () => clock });
+  await t.handleUtterance('筋トレ開始');
+  await t.handleUtterance('今からベンチプレスします');
+  await t.handleUtterance('60キロ10回');
+  await t.handleUtterance('筋トレ終了');
+  clock = new Date('2026-12-03T19:00:00+09:00');
+  const first = await getMenu(db, { now: clock, parts: 'full' });
+  const chest = first.items.find((i) => i.part === '胸').exercise;
+  assert.equal(chest, 'ダンベルプレス'); // ベンチプレスは前回やったので、もう一方
+});

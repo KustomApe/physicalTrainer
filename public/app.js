@@ -42,7 +42,7 @@ async function sendUtterance(text) {
     setState(out.state);
     showReply(out.reply, out.actions?.every((a) => a.type === 'unknown'));
     speak(out.reply);
-    if (out.actions?.some((a) => a.type === 'set_parts')) loadMenu();
+    if (out.actions?.some((a) => a.type === 'set_parts' || a.type === 'set_full_body')) loadMenu();
   } catch (err) {
     showReply(`サーバーに届きませんでした (${err.message})`, true);
   }
@@ -171,9 +171,14 @@ function renderMenu() {
 const ALL_PARTS = ['胸', '背中', '肩', '脚', '腕', '腹'];
 
 function renderParts() {
-  const picked = new Set(menu.parts);
-  const manual = !!menu.requestedParts;
-  $('menuParts').replaceChildren(...ALL_PARTS.map((p) => {
+  const mode = menu.mode ?? (menu.requestedParts ? 'parts' : 'auto');
+  const picked = new Set(mode === 'full' ? [] : menu.parts);
+  const full = document.createElement('button');
+  full.className = 'part full';
+  full.textContent = '全身';
+  full.setAttribute('aria-pressed', String(mode === 'full'));
+  full.onclick = () => setParts(mode === 'full' ? null : 'full');
+  $('menuParts').replaceChildren(full, ...ALL_PARTS.map((p) => {
     const b = document.createElement('button');
     b.className = 'part';
     b.textContent = p;
@@ -181,14 +186,18 @@ function renderParts() {
     b.onclick = () => togglePart(p);
     return b;
   }));
-  $('menuMode').textContent = manual ? '部位を指定中' : 'おまかせ（日が空いた部位）・タップで指定';
-  $('menuAuto').hidden = !manual;
+  $('menuMode').textContent = {
+    full: '全身モード',
+    parts: '部位を指定中',
+    auto: 'おまかせ（日が空いた部位）・タップで指定',
+  }[mode];
+  $('menuAuto').hidden = mode === 'auto';
 }
 
 async function togglePart(p) {
   let next;
-  if (!menu.requestedParts) {
-    next = [p]; // おまかせ中に押したら、その部位だけを指定
+  if (menu.mode === 'full' || !menu.requestedParts) {
+    next = [p]; // おまかせ中・全身モード中に押したら、その部位だけを指定
   } else {
     const set = new Set(menu.requestedParts);
     set.has(p) ? set.delete(p) : set.add(p);

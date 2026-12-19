@@ -11,25 +11,37 @@ export function localDate(d = new Date()) {
 }
 
 // parts: 鍛えたい部位の指定。undefined なら保存済みのメニュー（なければおまかせで作成）、
-// null なら指定を外しておまかせで作り直す。
+// null なら指定を外しておまかせ、'full' なら全身をバランスよく、部位の配列ならその部位で作り直す。
+// 作ったメニューの mode は 'auto'（おまかせ）/ 'parts'（部位を指定）/ 'full'（全身）。
+export const FULL_BODY = 'full';
+
 export async function getMenu(db, { llm = null, now = new Date(), force = false, parts } = {}) {
   const date = localDate(now);
   const saved = db.prepare('SELECT json FROM menus WHERE date = ?').get(date);
-  if (!force && parts === undefined && saved) return JSON.parse(saved.json);
-  // 「作り直す」だけのときは、その日に指定した部位を引き継ぐ
-  const requested = parts === undefined ? (saved ? JSON.parse(saved.json).requestedParts ?? null : null) : cleanParts(parts);
+  if (!force && parts === undefined && saved) return withMode(JSON.parse(saved.json));
+  // 「作り直す」だけのときは、その日に選んだモードと部位を引き継ぐ
+  let requested;
+  if (parts === undefined) {
+    const prev = saved ? withMode(JSON.parse(saved.json)) : null;
+    requested = prev?.mode === 'full' ? FULL_BODY : prev?.requestedParts ?? null;
+  } else {
+    requested = parts === FULL_BODY ? FULL_BODY : cleanParts(parts);
+  }
+  const full = requested === FULL_BODY;
   const summary = trainingSummary(db, now);
   let menu = null;
   if (llm?.enabled) {
     try {
       menu = await llm.suggestMenu(summary, date, requested);
-      if (requested) menu.parts = requested;
+      if (full) menu.parts = [...PARTS];
+      else if (requested) menu.parts = requested;
     } catch (err) {
       console.error('[ai] メニュー作成に失敗。ルールで作ります:', err.message);
     }
   }
-  menu ??= ruleMenu(summary, date, requested);
-  menu.requestedParts = requested;
+  menu ??= full ? fullBodyMenu(summary, date) : ruleMenu(summary, date, requested);
+  menu.mode = full ? 'full' : requested ? 'parts' : 'auto';
+  menu.requestedParts = full ? null : requested;
   db.prepare('INSERT OR REPLACE INTO menus (date, json, source, created_at) VALUES (?, ?, ?, ?)')
     .run(date, JSON.stringify(menu), menu.source, now.toISOString());
   return menu;
@@ -54,6 +66,12 @@ export function trainingSummary(db, now = new Date()) {
     daysSince[p] = partLast[p] ? Math.floor((now - new Date(partLast[p])) / DAY) : null;
   }
   return { daysSince, exercises: Object.values(exercises), today: localDate(now) };
+}
+
+// 古い保存データには mode がない
+function withMode(menu) {
+  menu.mode ??= menu.requestedParts ? 'parts' : 'auto';
+  return menu;
 }
 
 export function cleanParts(parts) {
@@ -87,6 +105,27 @@ export function ruleMenu(summary, date, requested = null) {
     ? `指定した部位: ${gaps}`
     : neverDone.length === parts.length ? 'まだ記録がないので、基本の種目から始めましょう' : gaps;
   return { date, parts, items, comment, source: 'rule' };
+}
+
+// 全身モード：全部位（腹も含む）から1種目ずつ。大きい筋肉から順に、押す・引く・脚のバランスをとる。
+// 各部位は、よくやる種目とカタログの基本種目の上位2つを、前回やってから日が空いている方から選ぶ（毎回少し変わる）。
+const FULL_BODY_ORDER = ['脚', '背中', '胸', '肩', '腕', '腹'];
+
+export function fullBodyMenu(summary, date) {
+  const items = [];
+  for (const part of FULL_BODY_ORDER) {
+    const done = summary.exercises.filter((e) => e.part === part).sort((a, b) => b.count - a.count).map((e) => e.exercise);
+    const defaults = CATALOG.filter((e) => e.part === part).map((e) => e.name);
+    const candidates = [...new Set([...done, ...defaults])].slice(0, 2);
+    const lastDate = (name) => summary.exercises.find((e) => e.exercise === name)?.lastDate ?? '';
+    const name = candidates.reduce((a, b) => (lastDate(b) < lastDate(a) ? b : a));
+    const hist = summary.exercises.find((e) => e.exercise === name);
+    items.push({ exercise: name, part, sets: 3, ...target(hist) });
+  }
+  const gaps = FULL_BODY_ORDER.filter((p) => summary.daysSince[p] != null && summary.daysSince[p] >= 7);
+  const comment = '全身をバランスよく：各部位1種目×3セット。大きい筋肉から順に'
+    + (gaps.length ? `。${gaps.join('・')}は久しぶりです` : '');
+  return { date, parts: [...PARTS], items, comment, source: 'rule' };
 }
 
 // 前回の記録から今日の目標を決める：全セット12回以上できていたら少し重くする

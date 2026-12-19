@@ -57,7 +57,7 @@ async function api(req, res, url) {
     return send(res, 200, menu);
   }
   if (route === 'POST /api/menu') {
-    const { parts = null } = await readJson(req);
+    const { parts = null } = await readJson(req); // 部位の配列 / null（おまかせ）/ 'full'（全身）
     return send(res, 200, await getMenu(db, { llm, parts }));
   }
   if (route === 'GET /api/history') {

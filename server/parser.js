@@ -20,6 +20,8 @@ const PART_WORDS = [
 ];
 const MENU_INTENT = /(今日ハ|キョウハ|メニュー|部位|鍛エタイ|キタエタイ|ヤリタイ|ニシテ|ニスル|中心|メイン)/;
 const AUTO_MENU = /(オマカセ|自動|オート)/;
+// 「前進」は「全身」の誤変換が多いので、メニューの話のときだけ全身として扱う
+const FULL_BODY = /(全身|ゼンシン|フルボディ|全部位|全部ノ部位|前進)/;
 
 export function findParts(t) {
   return PART_WORDS.filter(([, re]) => re.test(t)).map(([p]) => p);
@@ -56,6 +58,11 @@ export function parseUtterance(text, { customNames = [] } = {}) {
       seconds: reps == null ? seconds ?? undefined : undefined,
       setNo: setNo ?? undefined,
     }];
+  }
+
+  // 「今日は全身」「全身モード」→ 全身をバランスよく
+  if (FULL_BODY.test(t) && (MENU_INTENT.test(t) || /モード|バランス/.test(t) || t.length <= 6)) {
+    return [{ type: 'set_full_body' }];
   }
 
   // 「今日は胸と背中」「メニューは脚にして」→ 今日のメニューの部位を指定

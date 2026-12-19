@@ -71,7 +71,9 @@ export class Trainer {
 
     const replies = [];
     for (const a of actions) {
-      replies.push(a.type === 'set_parts' ? await this.applyParts(a.parts) : this.apply(a, text));
+      replies.push(a.type === 'set_parts' ? await this.applyParts(a.parts)
+        : a.type === 'set_full_body' ? await this.applyParts('full')
+        : this.apply(a, text));
     }
     const reply = (aiReply && actions.every((a) => a.type === 'none')) ? aiReply : replies.filter(Boolean).join('。');
     this.db.prepare('INSERT INTO utterances (session_id, text, actions, source, reply, created_at) VALUES (?, ?, ?, ?, ?, ?)')
@@ -82,6 +84,7 @@ export class Trainer {
   async applyParts(parts) {
     if (!this.setMenuParts) return null;
     const menu = await this.setMenuParts(parts ?? null);
+    if (parts === 'full') return `今日のメニューを全身にしました。${menu.items.map((i) => i.exercise).join('、')}です`;
     return parts
       ? `今日のメニューを${menu.parts.join('と')}にしました`
       : `メニューをおまかせに戻しました。${menu.parts.join('と')}です`;

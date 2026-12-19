@@ -117,10 +117,21 @@ function nextEntry(from) {
 }
 
 // ---------- 入れる・消す ----------
-async function save() {
+// 保存は1つずつ順に送る（前の返事が後から届いて、その間に入れたマスを消さないように）
+let saving = Promise.resolve();
+function save() {
+  saving = saving.then(saveNow, saveNow);
+  return saving;
+}
+
+async function saveNow() {
   const wasSolved = !!cw.solvedAt;
+  const sent = JSON.stringify(cw.filled);
   try {
-    cw = await api('/api/crossword', { date: cw.date, filled: cw.filled });
+    const res = await api('/api/crossword', { date: cw.date, filled: JSON.parse(sent) });
+    // 返事を待つ間に入力が進んでいたら、手元の入力を残す（次の保存で送られる）
+    if (JSON.stringify(cw.filled) !== sent) res.filled = cw.filled;
+    cw = res;
   } catch (err) {
     message(`保存できませんでした (${err.message})`, true);
   }
@@ -160,7 +171,12 @@ $('cwErase').onclick = async () => {
 };
 
 $('cwCheck').onclick = async () => {
-  const { wrong: list } = await api('/api/crossword/check', { date: cw.date });
+  let list;
+  try {
+    ({ wrong: list } = await api('/api/crossword/check', { date: cw.date }));
+  } catch (err) {
+    return message(`答え合わせができませんでした (${err.message})`, true);
+  }
   wrong = new Set(list.map(([r, c]) => `${r},${c}`));
   const empty = cw.filled.flat().filter((v, i) => !v && !cw.blocks.flat()[i]).length;
   message(wrong.size
@@ -178,7 +194,13 @@ $('cwReveal').onclick = async () => {
     setTimeout(() => { delete btn.dataset.armed; btn.textContent = '答えを見る'; }, 2500);
     return;
   }
-  cw = await api('/api/crossword/reveal', { date: cw.date });
+  delete btn.dataset.armed;
+  btn.textContent = '答えを見る';
+  try {
+    cw = await api('/api/crossword/reveal', { date: cw.date });
+  } catch (err) {
+    return message(`答えを出せませんでした (${err.message})`, true);
+  }
   sel = null;
   wrong = new Set();
   message('薄い字が正解です。また明日挑戦しましょう');

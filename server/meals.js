@@ -1,7 +1,7 @@
 // 食事の記録と、目標・アドバイスの計算。ルールだけで動き、AIが使えるときは読めない食事と写真をAIに任せる。
 
 import { FOODS, buildFoodIndex, scaleFood, foodKey } from './foods.js';
-import { parseMealUtterance, MEALS, mealByTime } from './mealParser.js';
+import { parseMealUtterance, normalizeMeal, MEALS, mealByTime } from './mealParser.js';
 import { localDate } from './menu.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -101,9 +101,12 @@ export class MealLog {
   }
 
   customFoods() {
-    return this.db.prepare('SELECT * FROM custom_foods ORDER BY created_at DESC').all().map((r) => ({
-      name: r.name, aliases: [], unit: r.unit.match(/^1([^\d.]{1,4})$/)?.[1] ?? '人前', g: 0, def: 0, kcal: r.kcal, p: r.protein, f: r.fat, c: r.carbs, source: r.source,
-    }));
+    return this.db.prepare('SELECT * FROM custom_foods ORDER BY created_at DESC').all().map((r) => {
+      // unit は「1個」のような1単位、または「150g」のような重さ。栄養はその量あたり
+      const grams = Number(r.unit.match(/^(\d+(?:\.\d+)?)g$/)?.[1]) || 0;
+      const unit = grams ? 'g' : r.unit.match(/^1([^\d.]{1,4})$/)?.[1] ?? '人前';
+      return { name: r.name, aliases: [], unit, g: grams, def: grams, kcal: r.kcal, p: r.protein, f: r.fat, c: r.carbs, source: r.source };
+    });
   }
 
   setting(key, fallback = null) {
@@ -121,8 +124,9 @@ export class MealLog {
   weightInfo(date) {
     const last = this.latestWeight(date);
     if (!last) return null;
-    const weekAgo = localDate(new Date(new Date(`${last.date}T12:00:00`) - 7 * DAY));
-    const before = this.db.prepare('SELECT * FROM body_weights WHERE date <= ? ORDER BY date DESC LIMIT 1').get(weekAgo);
+    // 1週間前に近い記録（5〜10日前）があるときだけ差を出す。古すぎる記録とは比べない
+    const daysAgo = (n) => localDate(new Date(new Date(`${last.date}T12:00:00`) - n * DAY));
+    const before = this.db.prepare('SELECT * FROM body_weights WHERE date <= ? AND date >= ? ORDER BY date DESC LIMIT 1').get(daysAgo(5), daysAgo(10));
     const recent = this.db.prepare('SELECT date, kg FROM body_weights WHERE date <= ? ORDER BY date DESC LIMIT 30').all(date).reverse();
     return { kg: last.kg, date: last.date, weekDiff: before ? Math.round((last.kg - before.kg) * 10) / 10 : null, recent };
   }
@@ -130,7 +134,10 @@ export class MealLog {
   trainedOn(date) {
     // 筋トレの記録（sets テーブル）がその日にあるか。テーブルがなければ false
     try {
-      const rows = this.db.prepare('SELECT created_at FROM sets ORDER BY id DESC LIMIT 200').all();
+      // created_at はUTCなので、前後1日を取り出してから現地の日付で比べる
+      const from = new Date(new Date(`${date}T00:00:00`) - DAY).toISOString();
+      const to = new Date(new Date(`${date}T00:00:00`).getTime() + 2 * DAY).toISOString();
+      const rows = this.db.prepare('SELECT created_at FROM sets WHERE created_at >= ? AND created_at < ?').all(from, to);
       return rows.some((r) => localDate(new Date(r.created_at)) === date);
     } catch {
       return false;
@@ -171,8 +178,9 @@ export class MealLog {
   rememberFood(it, source) {
     const name = String(it.name || '').trim();
     if (!name || name.length > 30 || FOODS.some((f) => foodKey(f.name) === foodKey(name))) return;
+    const { unit, per } = perUnit(it.amount);
     this.db.prepare(`INSERT OR REPLACE INTO custom_foods (name, unit, kcal, protein, fat, carbs, source, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(name, it.amount || '1人前', num(it.kcal), num(it.protein), num(it.fat), num(it.carbs), source, this.now().toISOString());
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(name, unit, num(num(it.kcal) / per), num(num(it.protein) / per), num(num(it.fat) / per), num(num(it.carbs) / per), source, this.now().toISOString());
   }
 
   deleteFood(name) {
@@ -185,7 +193,8 @@ export class MealLog {
 
   addManual(date = localDate(this.now()), { meal, name, amount, kcal, protein, fat, carbs, save }) {
     const it = { name: String(name || '').trim(), amount: amount || null, kcal, protein, fat, carbs };
-    if (!it.name) throw new Error('名前がありません');
+    if (!it.name) throw badRequest('名前がありません');
+    if (!(Number(kcal) >= 0)) throw badRequest('カロリーを数字で入れてください');
     this.addItems(date, MEALS.includes(meal) ? meal : mealByTime(this.now()), [it], { source: 'manual' });
     if (save) this.rememberFood(it, 'manual');
     return this.day(date);
@@ -193,12 +202,16 @@ export class MealLog {
 
   async handleUtterance(text, date = localDate(this.now())) {
     text = String(text || '').trim();
+    if (!text) throw badRequest('何も聞き取れませんでした');
     const index = buildFoodIndex(this.customFoods());
     const a = parseMealUtterance(text, { index, now: this.now() });
     let reply;
     let source = 'rule';
 
-    if (a.type === 'weight') {
+    if (a.type === 'weight' && (a.kg < 20 || a.kg > 300)) {
+      // 聞き間違いの体重で目標が大きくずれないよう、ありえない値は記録しない
+      reply = `体重${a.kg}kgは聞き間違いかもしれないので記録しませんでした。もう一度言ってください`;
+    } else if (a.type === 'weight') {
       this.db.prepare('INSERT OR REPLACE INTO body_weights (date, kg, created_at) VALUES (?, ?, ?)').run(date, a.kg, this.now().toISOString());
       const w = this.weightInfo(date);
       reply = `体重${a.kg}kgを記録しました${w.weekDiff != null ? `（1週間前から${w.weekDiff > 0 ? '+' : ''}${w.weekDiff}kg）` : ''}`;
@@ -248,7 +261,8 @@ export class MealLog {
   }
 
   async handlePhoto(base64, mediaType, date = localDate(this.now()), meal = null) {
-    if (!this.llm?.enabled) throw new Error('写真から記録するにはAI補助をオンにしてください');
+    if (!this.llm?.enabled) throw badRequest('写真から記録するにはAI補助をオンにしてください');
+    if (!base64) throw badRequest('写真がありません');
     const est = await this.llm.estimateMealPhoto(base64, mediaType);
     const m = MEALS.includes(meal) ? meal : est.meal ?? mealByTime(this.now());
     if (est.items.length) this.addItems(date, m, est.items, { source: 'photo', rawText: '写真' });
@@ -257,6 +271,10 @@ export class MealLog {
       : est.comment || '写真から食事を読み取れませんでした';
     return { reply, source: 'ai', day: this.day(date) };
   }
+}
+
+function badRequest(message) {
+  return Object.assign(new Error(message), { status: 400 });
 }
 
 function describe(items) {
@@ -285,3 +303,14 @@ function toItem(r) {
 }
 
 export { scaleFood };
+
+// 登録する食品の量を、1単位あたりにそろえる。「8個」→ 1個あたり（栄養を8で割る）、「200g」はその重さのまま、
+// 「1.5kg」→ 1500g。数で表せない量（「並」など）は1人前として扱う
+export function perUnit(amount) {
+  const a = normalizeMeal(String(amount ?? '')).replace(/\s/g, '');
+  const weight = a.match(/^(\d+(?:\.\d+)?)(k?)g$/);
+  if (weight && Number(weight[1]) > 0) return { unit: `${Number(weight[1]) * (weight[2] ? 1000 : 1)}g`, per: 1 };
+  const count = a.match(/^(\d+(?:\.\d+)?)([^\d./]{1,4})$/);
+  if (count && Number(count[1]) > 0) return { unit: `1${count[2]}`, per: Number(count[1]) };
+  return { unit: a ? a : '1人前', per: 1 };
+}

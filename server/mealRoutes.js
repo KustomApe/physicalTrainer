@@ -59,7 +59,11 @@ async function readJson(req, limit = 100_000) {
   let raw = '';
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > limit) throw new Error('body too large');
+    if (raw.length > limit) throw Object.assign(new Error('送るデータが大きすぎます'), { status: 413 });
   }
-  return raw ? JSON.parse(raw) : {};
+  try {
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    throw Object.assign(new Error('JSONを読めませんでした'), { status: 400 });
+  }
 }

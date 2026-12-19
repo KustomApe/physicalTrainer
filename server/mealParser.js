@@ -35,8 +35,11 @@ function kanjiToNumber(s) {
 
 export function normalizeMeal(text) {
   let t = foodKey(text);
-  t = t.replace(/グラム|ｇ/g, 'g').replace(/キログラム/g, 'kg');
+  // キログラムを先に置き換える（グラムを先にすると「キロg」が残る）
+  t = t.replace(/キログラム|KG|Kg/g, 'kg').replace(/グラム/g, 'g');
   t = t.replace(new RegExp(`([〇零一二三四五六七八九十百]+)(?=g|kg|キロ|${COUNT_UNITS})`, 'g'), (m) => String(kanjiToNumber(m)));
+  // 数字のすぐ後ろの「キロ」は重さ（「キロカロリー」は除く）
+  t = t.replace(/(\d+(?:\.\d+)?)キロ(?!カロリ)/g, '$1kg');
   t = t.replace(/(\d+)点(\d+)/g, '$1.$2');
   return t;
 }
@@ -59,10 +62,11 @@ export function mealByTime(d) {
 export function parseAmount(region, food) {
   let units = null;
   let label = null;
-  const grams = food.g > 0 && region.match(/(\d+(?:\.\d+)?)g/);
+  const grams = food.g > 0 && region.match(/(\d+(?:\.\d+)?)(k?)g/);
   if (grams) {
-    units = Number(grams[1]) / food.g;
-    label = `${Number(grams[1])}g`;
+    const g = Number(grams[1]) * (grams[2] ? 1000 : 1);
+    units = g / food.g;
+    label = grams[2] ? `${Number(grams[1])}kg` : `${g}g`;
   } else {
     const frac = region.match(new RegExp(`(\\d+)/(\\d+)(${COUNT_UNITS})?`));
     const count = region.match(new RegExp(`(\\d+(?:\\.\\d+)?)(${COUNT_UNITS})`));
@@ -123,7 +127,8 @@ export function findFoods(t, index) {
 const FILLER = new RegExp([
   '\\d+(?:\\.\\d+)?(?:g|kg)?(?:' + COUNT_UNITS + ')?', '特盛', '大盛リ?', '小盛リ?', '少ナメ', '半分', 'ハーフ', '/',
   '食ベ(?:マシタ|タ|マス|ル)?', 'タベ(?:マシタ|タ)?', '飲ミ(?:マシタ)?', '飲ン(?:ダ|デ)?', 'ノミ(?:マシタ)?', 'ノン(?:ダ)?',
-  'デス', 'マシタ', 'マス', 'ダケ', 'アト', 'ソレト', 'ソレカラ', '今日', 'キョウ', '朝', '昼', '夜', '晩', '夕', '記録', 'キロク', '追加', 'ツイカ', '入レテ', 'イレテ',
+  'デス', 'マシタ', 'マス', 'ダケ', 'モウ', 'マタ', 'サッキ', '今', 'イマ', 'チョット', 'スコシ', '少シ', 'カルク', '軽ク',
+  'ツメタイ', '冷タイ', 'アタタカイ', '温カイ', 'アツイ', '熱イ', 'イツモノ', 'フツウノ', '普通ノ', 'ゼンブ', '全部', 'アト', 'ソレト', 'ソレカラ', '今日', 'キョウ', '朝', '昼', '夜', '晩', '夕', '記録', 'キロク', '追加', 'ツイカ', '入レテ', 'イレテ',
   ...Object.keys(WORD_COUNTS),
 ].join('|'), 'g');
 const PARTICLES = /^[トヲニノデハモガヤカヨネオゴ、]*$/;

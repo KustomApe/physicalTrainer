@@ -183,7 +183,7 @@ export class MealLog {
     this.db.prepare('DELETE FROM meal_items WHERE id = ?').run(id);
   }
 
-  addManual(date, { meal, name, amount, kcal, protein, fat, carbs, save }) {
+  addManual(date = localDate(this.now()), { meal, name, amount, kcal, protein, fat, carbs, save }) {
     const it = { name: String(name || '').trim(), amount: amount || null, kcal, protein, fat, carbs };
     if (!it.name) throw new Error('名前がありません');
     this.addItems(date, MEALS.includes(meal) ? meal : mealByTime(this.now()), [it], { source: 'manual' });

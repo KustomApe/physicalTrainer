@@ -104,3 +104,17 @@ test('筋トレした日は目標カロリーが少し増える', async () => {
   db.prepare("INSERT INTO sets (session_id, exercise, part, set_no, reps, created_at) VALUES (1, '懸垂', '背中', 1, 10, '2026-12-20T03:05:00Z')").run();
   assert.equal(log.day('2026-12-20').targets.kcal, before + 150);
 });
+
+test('写真はAIがオンのときだけ。見積もりを指定した食事に記録する', async () => {
+  await assert.rejects(setup().log.handlePhoto('x', 'image/jpeg', '2026-12-20'), /AI補助をオン/);
+  const llm = {
+    enabled: true,
+    async estimateMealPhoto(data, type) {
+      assert.equal(type, 'image/jpeg');
+      return { meal: '昼食', comment: '並盛りとして計算', items: [{ name: '牛丼', amount: '並', kcal: 650, protein: 20, fat: 22, carbs: 90 }] };
+    },
+  };
+  const out = await setup(llm).log.handlePhoto('x', 'image/jpeg', '2026-12-20', '夕食');
+  assert.equal(out.day.items[0].meal, '夕食');
+  assert.match(out.reply, /写真からの目安）。並盛りとして計算/);
+});

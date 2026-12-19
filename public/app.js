@@ -1,5 +1,8 @@
 // 筋トレAIの画面。常に聞き取り、話した内容をサーバーに送って記録する。
 
+import { createBrain, isBrainRequest } from './brain.js';
+import { findGame } from './puzzles.js';
+
 const $ = (id) => document.getElementById(id);
 let state = { session: null, sets: [] };
 let menu = null;
@@ -34,6 +37,13 @@ async function loadMenu(refresh = false) {
 
 async function sendUtterance(text) {
   showHeard(text, false);
+  // 脳トレ中は、答えやパズルの操作として先に読む（筋トレの記録らしい発話だけ記録に回す）
+  if (brain.isOpen() && brain.handleVoice(text)) return;
+  if (!brain.isOpen() && isBrainRequest(text)) {
+    speak('脳トレを開きます');
+    brain.open(findGame(text)?.id);
+    return;
+  }
   try {
     const out = await api('/api/utterance', { method: 'POST', body: { text } });
     const before = new Set(state.sets.map((s) => s.id));
@@ -234,16 +244,24 @@ function tick() {
 setInterval(tick, 500);
 
 function showHeard(text, interim) {
-  const el = $('heard');
-  el.textContent = interim ? `${text}…` : `「${text}」`;
-  el.classList.toggle('interim', interim);
-  el.classList.remove('muted');
+  for (const el of [$('heard'), $('brainHeard')]) {
+    el.textContent = interim ? `${text}…` : `「${text}」`;
+    el.classList.toggle('interim', interim);
+    el.classList.remove('muted');
+  }
 }
 
+// 脳トレを開いている間は、返事を脳トレの画面にも出す
 function showReply(text, warn) {
-  $('reply').textContent = text || '';
-  $('reply').classList.toggle('warn', !!warn);
+  for (const el of [$('reply'), $('brainReply')]) {
+    el.textContent = text || '';
+    el.classList.toggle('warn', !!warn);
+  }
 }
+
+// ---------- 脳トレ ----------
+const brain = createBrain({ api, speak: (t) => speak(t), getRest: () => $('rest').textContent, onReply: showReply });
+$('brainBtn').onclick = () => brain.open();
 
 // ---------- 読み上げ ----------
 let ttsOn = localStorage.getItem('tts') !== 'off';

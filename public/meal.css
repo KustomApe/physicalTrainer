@@ -1,0 +1,80 @@
+/* 食事AIの画面。色や部品は style.css を使い、ここでは食事ページだけの配置を書く */
+:root { --p: #c8f04a; --f: #f2c14e; --c: #6cc4f0; }
+
+a.chip { text-decoration: none; color: inherit; }
+.day-nav { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; }
+.day-nav .muted { margin-left: 0; }
+.navbtn { background: none; border: 0; color: var(--text); font-size: 24px; line-height: 1; padding: 0 8px; }
+.navbtn:disabled { color: var(--line); cursor: default; }
+.small { font-size: 13px; }
+
+.mlayout {
+  display: grid; grid-template-columns: minmax(300px, 1fr) 1.3fr; gap: 16px;
+  padding: 0 22px 16px; min-height: 0;
+}
+.summary { display: flex; flex-direction: column; gap: 14px; overflow: auto; }
+.kcal-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.kcal { font-size: clamp(44px, 7vw, 76px); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; margin-top: 6px; }
+.kcal small { font-size: 17px; font-weight: 500; color: var(--muted); }
+.weight { text-align: right; }
+.weight-num { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 4px; }
+
+.bar-track { height: 8px; border-radius: 99px; background: #262a2d; overflow: hidden; }
+.bar-track.big { height: 12px; }
+.bar-fill { height: 100%; width: 0; border-radius: 99px; background: var(--accent); transition: width .4s ease; }
+.bar-fill.over { background: var(--warn); }
+.pfc { display: grid; gap: 12px; }
+.pfc-head { display: flex; justify-content: space-between; font-size: 15px; font-weight: 600; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.pfc-row.p .bar-fill:not(.over) { background: var(--p); }
+.pfc-row.f .bar-fill:not(.over) { background: var(--f); }
+.pfc-row.c .bar-fill:not(.over) { background: var(--c); }
+.advice { background: #1e2225; border-radius: 12px; padding: 12px 14px; }
+.advice p { margin: 6px 0 0; font-size: 16px; line-height: 1.55; }
+
+.meals-card { overflow: auto; min-height: 0; }
+.meal { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.meal:last-of-type { border-bottom: 0; }
+.meal-head { display: flex; justify-content: space-between; font-weight: 700; font-size: 17px; }
+.meal-head .muted { font-weight: 400; font-size: 14px; font-variant-numeric: tabular-nums; }
+.meal ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.item-btn {
+  width: 100%; display: grid; grid-template-columns: 1fr auto auto; grid-template-areas: "n k k" "a p p";
+  gap: 2px 12px; text-align: left; background: #1e2225; border: 0; border-radius: 10px; padding: 9px 12px;
+}
+.iname { grid-area: n; font-weight: 600; font-size: 16px; }
+.iamt { grid-area: a; font-size: 13px; }
+.ikcal { grid-area: k; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.ip { grid-area: p; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+.item.fresh .item-btn { outline: 2px solid var(--accent); }
+.item-btn.armed { outline: 2px solid var(--warn); }
+.item-btn.armed .iname { color: var(--warn); }
+
+.voice { grid-template-columns: auto 1fr auto; }
+.actions { display: flex; gap: 8px; align-items: center; }
+label.chip { cursor: pointer; }
+
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.form-grid label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+.form-grid .wide { grid-column: 1 / -1; }
+.form-grid .check { display: flex; gap: 8px; align-items: center; color: var(--text); }
+.form-grid input:not([type="checkbox"]), .form-grid select {
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; color: var(--text); font-size: 16px;
+}
+.submit { width: 100%; justify-content: center; }
+.goals { margin: 8px 0; }
+.foods { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+.foods li { display: flex; gap: 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.foods li span:first-child { font-weight: 600; }
+.foods li .link { margin-left: auto; }
+
+@media (max-width: 820px) {
+  .mlayout { display: flex; flex-direction: column; overflow: auto; }
+  .mlayout > * { flex-shrink: 0; }
+  .summary, .meals-card { overflow: visible; }
+  .voice { grid-template-columns: auto 1fr; }
+  .actions { grid-column: 1 / -1; flex-wrap: wrap; }
+  .actions .text-form { flex: 1 1 100%; }
+  .text-form input { width: 100%; flex: 1; }
+  .brand { font-size: 18px; }
+}
+.bar-right .chip, .kcal small { white-space: nowrap; }

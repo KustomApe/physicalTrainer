@@ -10,6 +10,9 @@ import { openDb } from './db.js';
 import { Trainer } from './trainer.js';
 import { getMenu } from './menu.js';
 import { createLlm } from './llm.js';
+import { getCrossword, saveCrossword, checkCrossword, revealCrossword } from './crossword.js';
+import { recordBrain, brainStats } from './brain.js';
+import { createMealApi } from './mealRoutes.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 8787);
@@ -19,6 +22,7 @@ const DB_FILE = process.env.TRAINER_DB || join(root, 'data', 'trainer.db');
 const db = openDb(DB_FILE);
 const llm = createLlm();
 const trainer = new Trainer(db, { llm, setMenuParts: (parts) => getMenu(db, { llm, parts }) });
+const mealApi = createMealApi(db);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -36,12 +40,13 @@ async function handler(req, res) {
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     return await serveStatic(res, url.pathname);
   } catch (err) {
-    console.error(err);
-    send(res, 500, { error: err.message });
+    if (!err.status) console.error(err);
+    send(res, err.status || 500, { error: err.message });
   }
 }
 
 async function api(req, res, url) {
+  if (await mealApi(req, res, url)) return;
   const route = `${req.method} ${url.pathname}`;
   if (route === 'GET /api/state') {
     return send(res, 200, { ...trainer.state(), ai: llm.enabled });
@@ -59,6 +64,25 @@ async function api(req, res, url) {
   if (route === 'POST /api/menu') {
     const { parts = null } = await readJson(req); // 部位の配列 / null（おまかせ）/ 'full'（全身）
     return send(res, 200, await getMenu(db, { llm, parts }));
+  }
+  if (route === 'GET /api/brain') {
+    return send(res, 200, brainStats(db));
+  }
+  if (route === 'POST /api/brain') {
+    return send(res, 200, recordBrain(db, await readJson(req)));
+  }
+  if (route === 'GET /api/crossword') {
+    return send(res, 200, getCrossword(db));
+  }
+  if (route === 'POST /api/crossword') {
+    const { date, filled } = await readJson(req);
+    return send(res, 200, saveCrossword(db, { date, filled }));
+  }
+  if (route === 'POST /api/crossword/check') {
+    return send(res, 200, checkCrossword(db, { date: (await readJson(req)).date }));
+  }
+  if (route === 'POST /api/crossword/reveal') {
+    return send(res, 200, revealCrossword(db, { date: (await readJson(req)).date }));
   }
   if (route === 'GET /api/history') {
     return send(res, 200, trainer.history());

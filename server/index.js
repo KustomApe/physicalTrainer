@@ -18,7 +18,7 @@ const DB_FILE = process.env.TRAINER_DB || join(root, 'data', 'trainer.db');
 
 const db = openDb(DB_FILE);
 const llm = createLlm();
-const trainer = new Trainer(db, { llm });
+const trainer = new Trainer(db, { llm, setMenuParts: (parts) => getMenu(db, { llm, parts }) });
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -55,6 +55,10 @@ async function api(req, res, url) {
   if (route === 'GET /api/menu') {
     const menu = await getMenu(db, { llm, force: url.searchParams.get('refresh') === '1' });
     return send(res, 200, menu);
+  }
+  if (route === 'POST /api/menu') {
+    const { parts = null } = await readJson(req);
+    return send(res, 200, await getMenu(db, { llm, parts }));
   }
   if (route === 'GET /api/history') {
     return send(res, 200, trainer.history());

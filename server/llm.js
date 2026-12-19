@@ -9,13 +9,14 @@ import { CATALOG, PARTS } from './exercises.js';
 const MODEL = 'claude-haiku-5-5';
 
 const ActionSchema = z.object({
-  type: z.enum(['start', 'end', 'begin', 'finish_exercise', 'log', 'undo', 'edit_last', 'none']),
+  type: z.enum(['start', 'end', 'begin', 'finish_exercise', 'log', 'undo', 'edit_last', 'set_parts', 'none']),
   exercise: z.string().nullable(),
   reps: z.number().int().nullable(),
   weight: z.number().nullable(),
   perHand: z.boolean().nullable(),
   seconds: z.number().int().nullable(),
   setNo: z.number().int().nullable(),
+  parts: z.array(z.enum(PARTS)).nullable(),
 });
 const ParseSchema = z.object({ actions: z.array(ActionSchema), reply: z.string() });
 
@@ -43,6 +44,7 @@ const PARSE_SYSTEM = `あなたは筋トレ記録アプリの音声コマンド�
 - log: 1セットの記録（reps または seconds。言われた項目だけ埋め、他はnull。exerciseを言っていなければnull＝実施中の種目）
 - undo: 直前の記録を取り消す
 - edit_last: 直前の記録を直す（直す項目だけ埋める）
+- set_parts: 今日のメニューで鍛える部位を決める（partsに部位。おまかせに戻すならnull）
 - none: トレーニングに関係ない発話
 種目名は次の一覧の表記にそろえてください（一覧にない種目はそのまま）: ${EXERCISE_LIST}
 weightはkg。「片手」ならperHand=true。replyは画面に出す短い日本語（20字以内）。`;
@@ -82,8 +84,9 @@ export function createLlm({ enabled = process.env.TRAINER_USE_AI === '1' } = {})
       const actions = out.actions.map((a) => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, v ?? undefined])));
       return { actions, reply: out.reply };
     },
-    async suggestMenu(summary, date) {
+    async suggestMenu(summary, date, requestedParts = null) {
       const user = `今日: ${date}
+${requestedParts ? `ユーザーが鍛えたい部位（必ずこの部位だけで組む）: ${requestedParts.join('、')}` : '部位はおまかせ'}
 部位ごとの前回からの日数（nullは記録なし）: ${JSON.stringify(summary.daysSince)}
 種目ごとの記録（直近60日、lastSetsは前回のセット）: ${JSON.stringify(summary.exercises.map(({ exercise, part, count, lastDate, lastSets }) => ({ exercise, part, count, lastDate, lastSets })))}`;
       const out = await parse(MENU_SYSTEM, user, MenuSchema);

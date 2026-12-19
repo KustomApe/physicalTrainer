@@ -9,6 +9,22 @@ const SESSION_WORD = /(筋トレ|キントレ|トレーニング|ワークアウ
 const START = /(開始|スタート|始メ|ハジメ)/;
 const END = /(終了|終ワ|オワ|オシマイ|完了)/;
 
+// 部位の言い方 → 部位名
+const PART_WORDS = [
+  ['胸', /(胸|ムネ|大胸筋)/],
+  ['背中', /(背中|セナカ|広背筋)/],
+  ['肩', /(肩|カタ(?!テ)|三角筋)/],
+  ['脚', /(脚|足|アシ|下半身|太モモ|太腿|お尻|オ尻)/],
+  ['腕', /(腕(?!立)|ウデ(?!タテ)|二頭|三頭)/],
+  ['腹', /(腹|ハラ|オナカ|体幹)/],
+];
+const MENU_INTENT = /(今日ハ|キョウハ|メニュー|部位|鍛エタイ|キタエタイ|ヤリタイ|ニシテ|ニスル|中心|メイン)/;
+const AUTO_MENU = /(オマカセ|自動|オート)/;
+
+export function findParts(t) {
+  return PART_WORDS.filter(([, re]) => re.test(t)).map(([p]) => p);
+}
+
 // 1つの発話を、操作の配列にする。
 export function parseUtterance(text, { customNames = [] } = {}) {
   const t = normalize(text);
@@ -40,6 +56,13 @@ export function parseUtterance(text, { customNames = [] } = {}) {
       seconds: reps == null ? seconds ?? undefined : undefined,
       setNo: setNo ?? undefined,
     }];
+  }
+
+  // 「今日は胸と背中」「メニューは脚にして」→ 今日のメニューの部位を指定
+  if (MENU_INTENT.test(t) || AUTO_MENU.test(t)) {
+    if (/メニュー/.test(t) && AUTO_MENU.test(t)) return [{ type: 'set_parts', parts: null }];
+    const parts = findParts(t);
+    if (parts.length) return [{ type: 'set_parts', parts }];
   }
 
   // 種目名なしで「開始」「終わり」

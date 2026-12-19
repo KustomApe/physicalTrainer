@@ -118,3 +118,37 @@ test('メニューは日が空いた部位を選び、前回が全セット12回
   const b = await getMenu(db, { now: now() });
   assert.deepEqual(a, b);
 });
+
+test('「今日は胸と背中」で部位を指定でき、おまかせにも戻せる', () => {
+  assert.deepEqual(p('今日は胸と背中'), { type: 'set_parts', parts: ['胸', '背中'] });
+  assert.deepEqual(p('メニューは腕と腹筋にして'), { type: 'set_parts', parts: ['腕', '腹'] });
+  assert.deepEqual(p('今日は脚をやりたい'), { type: 'set_parts', parts: ['脚'] });
+  assert.deepEqual(p('メニューおまかせで'), { type: 'set_parts', parts: null });
+  // 種目や記録の発話は部位指定にしない
+  assert.equal(p('今日は懸垂からやります').type, 'begin');
+  assert.equal(p('片手26kg10回').type, 'log');
+  assert.equal(p('腕立て伏せ10回').type, 'log');
+});
+
+test('指定した部位だけでメニューを組み、作り直しても指定は残る', async () => {
+  const { db, now } = setup();
+  const t2 = new Trainer(db, { now, setMenuParts: (parts) => getMenu(db, { now: now(), parts }) });
+  const out = await t2.handleUtterance('今日は胸と背中');
+  assert.equal(out.reply, '今日のメニューを胸と背中にしました');
+
+  const menu = await getMenu(db, { now: now() });
+  assert.deepEqual(menu.parts, ['胸', '背中']);
+  assert.deepEqual(menu.requestedParts, ['胸', '背中']);
+  assert.ok(menu.items.every((i) => ['胸', '背中'].includes(i.part)));
+  assert.equal(menu.items.length, 6); // 2部位なら1部位3種目
+
+  const again = await getMenu(db, { now: now(), force: true });
+  assert.deepEqual(again.parts, ['胸', '背中']);
+
+  const auto = await getMenu(db, { now: now(), parts: null });
+  assert.equal(auto.requestedParts, null);
+  assert.equal(auto.parts.length, 3);
+
+  const one = await getMenu(db, { now: now(), parts: ['脚'] });
+  assert.equal(one.items.length, 4); // 1部位なら4種目まで
+});

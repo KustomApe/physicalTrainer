@@ -28,7 +28,8 @@
         <h2>今日のメニュー</h2>
         <button id="menuRefresh" class="chip small">作り直す</button>
       </div>
-      <div id="menuParts" class="parts"></div>
+      <div id="menuParts" class="parts" role="group" aria-label="鍛える部位"></div>
+      <div class="parts-hint muted"><span id="menuMode"></span><button id="menuAuto" class="link" hidden>おまかせに戻す</button></div>
       <p id="menuComment" class="muted comment"></p>
       <ol id="menuItems" class="menu-items"></ol>
     </aside>

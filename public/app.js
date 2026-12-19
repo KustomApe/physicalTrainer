@@ -42,6 +42,7 @@ async function sendUtterance(text) {
     setState(out.state);
     showReply(out.reply, out.actions?.every((a) => a.type === 'unknown'));
     speak(out.reply);
+    if (out.actions?.some((a) => a.type === 'set_parts')) loadMenu();
   } catch (err) {
     showReply(`サーバーに届きませんでした (${err.message})`, true);
   }
@@ -140,7 +141,7 @@ function confirmDelete(btn, set) {
 
 function renderMenu() {
   if (!menu) return;
-  $('menuParts').replaceChildren(...menu.parts.map((p) => Object.assign(document.createElement('span'), { textContent: p })));
+  renderParts();
   $('menuComment').textContent = menu.comment || '';
   const cur = state.session && !state.session.endedAt ? state.session.currentExercise : null;
   const items = $('menuItems');
@@ -165,6 +166,49 @@ function renderMenu() {
     items.append(li);
   }
 }
+
+// ---------- 鍛える部位の指定 ----------
+const ALL_PARTS = ['胸', '背中', '肩', '脚', '腕', '腹'];
+
+function renderParts() {
+  const picked = new Set(menu.parts);
+  const manual = !!menu.requestedParts;
+  $('menuParts').replaceChildren(...ALL_PARTS.map((p) => {
+    const b = document.createElement('button');
+    b.className = 'part';
+    b.textContent = p;
+    b.setAttribute('aria-pressed', String(picked.has(p)));
+    b.onclick = () => togglePart(p);
+    return b;
+  }));
+  $('menuMode').textContent = manual ? '部位を指定中' : 'おまかせ（日が空いた部位）・タップで指定';
+  $('menuAuto').hidden = !manual;
+}
+
+async function togglePart(p) {
+  let next;
+  if (!menu.requestedParts) {
+    next = [p]; // おまかせ中に押したら、その部位だけを指定
+  } else {
+    const set = new Set(menu.requestedParts);
+    set.has(p) ? set.delete(p) : set.add(p);
+    next = ALL_PARTS.filter((x) => set.has(x));
+  }
+  await setParts(next.length ? next : null);
+}
+
+async function setParts(parts) {
+  $('menuParts').classList.add('busy');
+  try {
+    menu = await api('/api/menu', { method: 'POST', body: { parts } });
+    renderMenu();
+  } catch (err) {
+    showReply(`メニューを作れませんでした (${err.message})`, true);
+  } finally {
+    $('menuParts').classList.remove('busy');
+  }
+}
+$('menuAuto').onclick = () => setParts(null);
 
 function tick() {
   const { session, sets } = state;

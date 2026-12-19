@@ -6,9 +6,10 @@ import { partOf } from './exercises.js';
 const RECENT_MS = 3 * 60 * 60 * 1000; // 終了後もこの時間は結果を画面に残す
 
 export class Trainer {
-  constructor(db, { llm = null, now = () => new Date() } = {}) {
+  constructor(db, { llm = null, now = () => new Date(), setMenuParts = null } = {}) {
     this.db = db;
     this.llm = llm;
+    this.setMenuParts = setMenuParts;
     this.now = now;
   }
 
@@ -68,11 +69,22 @@ export class Trainer {
       }
     }
 
-    const replies = actions.map((a) => this.apply(a, text));
+    const replies = [];
+    for (const a of actions) {
+      replies.push(a.type === 'set_parts' ? await this.applyParts(a.parts) : this.apply(a, text));
+    }
     const reply = (aiReply && actions.every((a) => a.type === 'none')) ? aiReply : replies.filter(Boolean).join('。');
     this.db.prepare('INSERT INTO utterances (session_id, text, actions, source, reply, created_at) VALUES (?, ?, ?, ?, ?, ?)')
       .run(this.activeSession()?.id ?? null, text, JSON.stringify(actions), source, reply, this.iso());
     return { reply, actions, source, state: this.state() };
+  }
+
+  async applyParts(parts) {
+    if (!this.setMenuParts) return null;
+    const menu = await this.setMenuParts(parts ?? null);
+    return parts
+      ? `今日のメニューを${menu.parts.join('と')}にしました`
+      : `メニューをおまかせに戻しました。${menu.parts.join('と')}です`;
   }
 
   contextForAi() {

@@ -47,8 +47,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 
 .menu { overflow: auto; }
-.parts { display: flex; gap: 8px; flex-wrap: wrap; }
-.parts span { background: var(--accent); color: var(--accent-ink); font-weight: 700; padding: 6px 14px; border-radius: 99px; font-size: 18px; }
+.parts { display: flex; gap: 6px; flex-wrap: wrap; }
+.part {
+  background: transparent; color: var(--muted); border: 1px solid var(--line);
+  font-weight: 700; padding: 6px 0; border-radius: 99px; font-size: 16px; flex: 1 0 44px;
+}
+.part[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.parts.busy { opacity: .5; pointer-events: none; }
+.parts-hint { display: flex; gap: 10px; align-items: center; font-size: 13px; margin-top: 8px; }
+.link { background: none; border: 0; padding: 0; color: var(--accent); font-size: 13px; text-decoration: underline; }
 .comment { font-size: 14px; margin: 12px 0 8px; line-height: 1.5; }
 .menu-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .menu-items li { padding: 12px 14px; border-radius: 12px; background: #1e2225; border: 1px solid transparent; }
